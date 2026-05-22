@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Nkoto Parcels done by Fabrice</title>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+  <style>
+    #map { width:100%; height: 600px; }
+    .legend {
+      background: white;
+      padding: 6px 8px;
+      font: 14px Arial, sans-serif;
+      box-shadow: 0 0 15px rgba(192, 8, 8, 0.2);
+      border-radius: 5px;
+      line-height: 18px;
+      color: #000000;
+    }
+    .legend i {
+      width: 18px;
+      height: 18px;
+      float: left;
+      margin-right: 8px;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+  <h2 style="text-align:center;">Question 1: Cadastral Data Integration - Nkoto Cell Parcels Map</h2>
+  <div id="map"></div>
+
+  <script>
+    // Initialize map with OpenStreetMap (street map)
+    var map = L.map('map').setView([-2.041113, 29.895651], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Load local GeoJSON file
+    fetch("parcels.geojson")
+      .then(response => response.json())
+      .then(data => {
+        L.geoJSON(data, {
+          style: function(feature) {
+            var lu = (feature.properties.land_use || "").trim().toLowerCase();
+            var fillColor;
+            if (lu === "residential") {
+              fillColor = "brown";
+            } else if (lu === "agriculture" || lu === "agricultural") {
+              fillColor = "green";
+            } else if (lu === "commercial") {
+              fillColor = "red";
+            } else {
+              fillColor = "gray"; // fallback
+            }
+            return {
+              color: "black",
+              weight: 1,
+              fillColor: fillColor,
+              fillOpacity: 0.7
+            };
+          },
+          onEachFeature: function(feature, layer) {
+            if (feature.properties) {
+              // Use area property if present, otherwise calculate dynamically
+              var areaSqMeters = feature.properties.area 
+                                 ? Number(feature.properties.area).toFixed(2) 
+                                 : turf.area(feature).toFixed(2);
+
+              layer.bindPopup(
+                "<b>UPI:</b> " + (feature.properties.upi || "N/A") +
+                "<br><b>Area:</b> " + areaSqMeters + " m²" +
+                "<br><b>Land Use:</b> " + (feature.properties.land_use || "Unknown")
+              );
+            }
+          }
+        }).addTo(map);
+      })
+      .catch(err => console.error("GeoJSON load error:", err));
+
+    // Add legend
+    var legend = L.control({position: 'bottomright'});
+    legend.onAdd = function(map) {
+      var div = L.DomUtil.create('div', 'legend');
+      div.innerHTML += "<i style='background:brown'></i> Residential<br>";
+      div.innerHTML += "<i style='background:green'></i> Agriculture<br>";
+      div.innerHTML += "<i style='background:red'></i> Commercial<br>";
+      return div;
+    };
+    legend.addTo(map);
+  </script>
+</body>
+</html>
